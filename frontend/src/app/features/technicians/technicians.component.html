@@ -1,0 +1,188 @@
+<div class="page-container">
+  <div class="page-head">
+    <div>
+      <h1 class="page-title">Technicians</h1>
+      <p class="page-desc">Manage workshop mechanics, skill areas, and live bay availability.</p>
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn btn-primary" id="btn-add-technician" (click)="openCreate()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+        <span>Add Technician</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="surface-card">
+    <div class="toolbar">
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input
+          type="search"
+          class="search-input"
+          placeholder="Search code, name, skill area, or phone..."
+          [value]="search()"
+          (input)="onSearchInput($event)"
+          id="search-technicians"
+        />
+      </div>
+      <div class="filter-pills">
+        <button type="button" class="filter-pill" [class.active]="statusFilter() === 'ALL'" (click)="statusFilter.set('ALL')">
+          All <span class="pill-count">{{ technicians().length }}</span>
+        </button>
+        @for (st of statuses; track st) {
+          <button type="button" class="filter-pill" [class.active]="statusFilter() === st" (click)="statusFilter.set(st)">
+            {{ formatStatus(st) }} <span class="pill-count">{{ countByStatus()[st] || 0 }}</span>
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (loading()) {
+      <div class="loading-state">
+        <span class="spinner"></span>
+        <span>Loading technicians...</span>
+      </div>
+    } @else if (filteredTechnicians().length === 0) {
+      <div class="empty-state">
+        <div class="empty-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+        </div>
+        <div class="empty-title">{{ search() || statusFilter() !== 'ALL' ? 'No matching technicians' : 'No technicians added yet' }}</div>
+        <div class="empty-desc">Add your workshop technicians so they can be assigned to job cards.</div>
+        @if (!search() && statusFilter() === 'ALL') {
+          <button type="button" class="btn btn-primary btn-sm" (click)="openCreate()">Add First Technician</button>
+        }
+      </div>
+    } @else {
+      <div class="roster-grid">
+        @for (t of filteredTechnicians(); track t.technicianId) {
+          <article class="tech-card">
+            <div class="tech-card-head">
+              <div class="tech-profile">
+                <div class="tech-avatar-lg">{{ t.fullName.charAt(0).toUpperCase() }}</div>
+                <div>
+                  <h3 class="tech-name">{{ t.fullName }}</h3>
+                  <span class="code-chip">{{ t.technicianCode }}</span>
+                </div>
+              </div>
+              <span class="status-badge" [class]="'status-badge status-' + t.availabilityStatus.toLowerCase()">
+                {{ formatStatus(t.availabilityStatus) }}
+              </span>
+            </div>
+
+            <div class="tech-meta">
+              <div class="meta-row">
+                <span class="meta-k">Specialization</span>
+                <span class="meta-v">{{ t.skillArea || 'General Service' }}</span>
+              </div>
+              <div class="meta-row">
+                <span class="meta-k">Phone</span>
+                <span class="meta-v mono">{{ t.phone || '—' }}</span>
+              </div>
+              <div class="meta-row">
+                <span class="meta-k">Active Jobs</span>
+                <span class="meta-v mono">{{ activeJobsCountMap().get(t.technicianId) || 0 }}</span>
+              </div>
+            </div>
+
+            <div class="tech-card-foot">
+              <select
+                class="status-select"
+                (change)="quickSetAvailability(t, $event)"
+                [attr.aria-label]="'Availability for ' + t.fullName"
+              >
+                @for (st of statuses; track st) {
+                  <option [value]="st" [selected]="st === t.availabilityStatus">{{ formatStatus(st) }}</option>
+                }
+              </select>
+              <div class="actions-cell">
+                <button type="button" class="btn btn-ghost btn-sm" (click)="openEdit(t)">Edit</button>
+                <button type="button" class="btn btn-danger-ghost btn-sm" (click)="deleteTechnician(t)">Delete</button>
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </div>
+</div>
+
+@if (modalOpen()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-dialog" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">{{ editing() ? 'Edit Technician' : 'Add Technician' }}</h2>
+          <p class="modal-subtitle">Technicians marked On Leave cannot be assigned to new job cards.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-icon" (click)="closeModal()" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="submit()">
+        <div class="modal-body">
+          @if (formError()) {
+            <div class="alert-banner error">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+              <span>{{ formError() }}</span>
+            </div>
+          }
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="tech-code">Technician Code<span class="req">*</span></label>
+              <input
+                id="tech-code"
+                type="text"
+                class="form-control mono"
+                style="text-transform: uppercase"
+                [class.invalid]="(form.controls.technicianCode.touched && form.controls.technicianCode.invalid) || fieldErrors()['technicianCode']"
+                formControlName="technicianCode"
+                placeholder="TECH-001"
+              />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="tech-status">Availability<span class="req">*</span></label>
+              <select id="tech-status" class="form-control" formControlName="availabilityStatus">
+                @for (st of statuses; track st) {
+                  <option [value]="st">{{ formatStatus(st) }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="form-group full">
+              <label class="form-label" for="tech-name">Full Name<span class="req">*</span></label>
+              <input
+                id="tech-name"
+                type="text"
+                class="form-control"
+                [class.invalid]="(form.controls.fullName.touched && form.controls.fullName.invalid) || fieldErrors()['fullName']"
+                formControlName="fullName"
+                placeholder="e.g. Arun Singh"
+              />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="tech-skill">Skill Area</label>
+              <input id="tech-skill" type="text" class="form-control" formControlName="skillArea" placeholder="e.g. Engine repair" />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="tech-phone">Phone</label>
+              <input id="tech-phone" type="tel" class="form-control mono" formControlName="phone" placeholder="e.g. 9876501234" />
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" (click)="closeModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-technician" [disabled]="saving()">
+            {{ saving() ? 'Saving...' : (editing() ? 'Save Changes' : 'Add Technician') }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

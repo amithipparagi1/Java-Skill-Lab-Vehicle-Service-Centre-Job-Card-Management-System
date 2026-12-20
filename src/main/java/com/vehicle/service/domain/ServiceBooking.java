@@ -14,7 +14,7 @@ public class ServiceBooking {
     @Column(nullable = false, unique = true)
     private String bookingNumber;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "vehicleId", nullable = false)
     private Vehicle vehicle;
 

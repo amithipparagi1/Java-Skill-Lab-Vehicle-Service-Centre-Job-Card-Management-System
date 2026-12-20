@@ -1,0 +1,229 @@
+<div class="page-container">
+  <div class="page-head">
+    <div>
+      <h1 class="page-title">Vehicles</h1>
+      <p class="page-desc">Track registered vehicles, fuel types, manufacture years, and owners.</p>
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn btn-primary" id="btn-add-vehicle" (click)="openCreate()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+        <span>Register Vehicle</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="surface-card">
+    <div class="toolbar">
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input
+          type="search"
+          class="search-input"
+          placeholder="Search plate, make, model, or owner..."
+          [value]="search()"
+          (input)="onSearchInput($event)"
+          id="search-vehicles"
+        />
+      </div>
+
+      <div class="filter-pills">
+        <button type="button" class="filter-pill" [class.active]="fuelFilter() === 'ALL'" (click)="fuelFilter.set('ALL')">
+          All <span class="pill-count">{{ vehicles().length }}</span>
+        </button>
+        @for (fuel of ['Petrol', 'Diesel', 'CNG', 'Electric', 'Hybrid']; track fuel) {
+          <button type="button" class="filter-pill" [class.active]="fuelFilter() === fuel" (click)="fuelFilter.set(fuel)">
+            {{ fuel }}
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (loading()) {
+      <div class="loading-state">
+        <span class="spinner"></span>
+        <span>Loading vehicles...</span>
+      </div>
+    } @else if (filteredVehicles().length === 0) {
+      <div class="empty-state">
+        <div class="empty-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>
+        </div>
+        <div class="empty-title">{{ search() || fuelFilter() !== 'ALL' ? 'No matching vehicles' : 'No vehicles registered yet' }}</div>
+        <div class="empty-desc">
+          {{ customers().length === 0 ? 'Add a customer first, then register their vehicle.' : 'Register a vehicle with its plate number to start creating service bookings.' }}
+        </div>
+        @if (customers().length > 0 && !search() && fuelFilter() === 'ALL') {
+          <button type="button" class="btn btn-primary btn-sm" (click)="openCreate()">Register First Vehicle</button>
+        }
+      </div>
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Registration</th>
+              <th>Vehicle</th>
+              <th>Year</th>
+              <th>Fuel</th>
+              <th>Owner</th>
+              <th style="text-align:right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (v of filteredVehicles(); track v.vehicleId) {
+              <tr>
+                <td><span class="plate-badge">{{ v.registrationNumber }}</span></td>
+                <td>
+                  <div class="cell-primary">{{ v.make }} {{ v.model }}</div>
+                  <div class="mono cell-secondary">ID #{{ v.vehicleId }}</div>
+                </td>
+                <td class="mono tabular">{{ v.year }}</td>
+                <td>
+                  <span class="fuel-tag" [class.electric]="v.fuelType === 'Electric'">
+                    {{ v.fuelType || '—' }}
+                  </span>
+                </td>
+                <td>
+                  @if (v.customer) {
+                    <div class="cell-primary">{{ v.customer.fullName }}</div>
+                    <div class="mono cell-secondary">{{ v.customer.phone }}</div>
+                  } @else {
+                    <span class="cell-secondary">—</span>
+                  }
+                </td>
+                <td>
+                  <div class="actions-cell">
+                    <button type="button" class="btn btn-ghost btn-sm" (click)="openEdit(v)">Edit</button>
+                    <button type="button" class="btn btn-danger-ghost btn-sm" (click)="deleteVehicle(v)">Delete</button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</div>
+
+@if (modalOpen()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-dialog" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">{{ editing() ? 'Edit Vehicle' : 'Register Vehicle' }}</h2>
+          <p class="modal-subtitle">Registration numbers are automatically uppercased and must be unique.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-icon" (click)="closeModal()" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="submit()">
+        <div class="modal-body">
+          @if (customers().length === 0) {
+            <div class="alert-banner warn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+              <span>No customers exist yet. Create a customer first before registering a vehicle.</span>
+            </div>
+          }
+
+          @if (formError()) {
+            <div class="alert-banner error">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+              <span>{{ formError() }}</span>
+            </div>
+          }
+
+          <div class="form-grid">
+            <div class="form-group full">
+              <label class="form-label" for="veh-owner">Owner (Customer)<span class="req">*</span></label>
+              <select id="veh-owner" class="form-control" formControlName="customerId" [class.invalid]="form.controls.customerId.touched && form.controls.customerId.invalid">
+                @for (c of customers(); track c.customerId) {
+                  <option [ngValue]="c.customerId">{{ c.fullName }} — {{ c.phone }}</option>
+                }
+              </select>
+              @if (form.controls.customerId.touched && form.controls.customerId.invalid) {
+                <span class="form-error">Please select a vehicle owner.</span>
+              }
+            </div>
+
+            <div class="form-group full">
+              <label class="form-label" for="veh-reg">Registration Number<span class="req">*</span></label>
+              <input
+                id="veh-reg"
+                type="text"
+                class="form-control mono"
+                style="text-transform: uppercase"
+                [class.invalid]="(form.controls.registrationNumber.touched && form.controls.registrationNumber.invalid) || fieldErrors()['registrationNumber']"
+                formControlName="registrationNumber"
+                placeholder="e.g. TN10AB1234"
+              />
+              @if (form.controls.registrationNumber.touched && form.controls.registrationNumber.hasError('required')) {
+                <span class="form-error">Registration number is required.</span>
+              } @else if (fieldErrors()['registrationNumber']) {
+                <span class="form-error">{{ fieldErrors()['registrationNumber'] }}</span>
+              }
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="veh-make">Make<span class="req">*</span></label>
+              <input
+                id="veh-make"
+                type="text"
+                class="form-control"
+                [class.invalid]="(form.controls.make.touched && form.controls.make.invalid) || fieldErrors()['make']"
+                formControlName="make"
+                placeholder="e.g. Maruti"
+              />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="veh-model">Model<span class="req">*</span></label>
+              <input
+                id="veh-model"
+                type="text"
+                class="form-control"
+                [class.invalid]="(form.controls.model.touched && form.controls.model.invalid) || fieldErrors()['model']"
+                formControlName="model"
+                placeholder="e.g. Swift"
+              />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="veh-year">Manufacture Year<span class="req">*</span></label>
+              <input
+                id="veh-year"
+                type="number"
+                min="1886"
+                max="2100"
+                class="form-control mono"
+                [class.invalid]="(form.controls.year.touched && form.controls.year.invalid) || fieldErrors()['year']"
+                formControlName="year"
+              />
+              @if (form.controls.year.touched && form.controls.year.invalid) {
+                <span class="form-error">Year must be between 1886 and 2100.</span>
+              }
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="veh-fuel">Fuel Type</label>
+              <select id="veh-fuel" class="form-control" formControlName="fuelType">
+                @for (f of fuelTypes; track f) {
+                  <option [value]="f">{{ f }}</option>
+                }
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" (click)="closeModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-vehicle" [disabled]="saving() || customers().length === 0">
+            {{ saving() ? 'Saving...' : (editing() ? 'Save Changes' : 'Register Vehicle') }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

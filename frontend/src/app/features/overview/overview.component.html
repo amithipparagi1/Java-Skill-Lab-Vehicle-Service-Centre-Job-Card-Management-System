@@ -1,0 +1,216 @@
+<div class="page-container">
+  <div class="page-head">
+    <div>
+      <h1 class="page-title">Workshop Overview</h1>
+      <p class="page-desc">Live snapshot of service bays, pending bookings, and technician availability.</p>
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn btn-secondary" (click)="loadAll()" [disabled]="loading()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
+          <path d="M21 3v5h-5"/>
+        </svg>
+        <span>Refresh</span>
+      </button>
+      <a routerLink="/job-cards" [queryParams]="{ new: 1 }" class="btn btn-primary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+        <span>Open Job Card</span>
+      </a>
+    </div>
+  </div>
+
+  @if (error()) {
+    <div class="alert-banner error">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>
+      </svg>
+      <div>
+        <strong>Unable to load workshop data.</strong> {{ error() }}
+      </div>
+    </div>
+  }
+
+  <section class="kpi-grid" aria-label="Workshop KPIs">
+    <div class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-label">Active Job Cards</span>
+        <span class="kpi-icon accent">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>
+        </span>
+      </div>
+      <div class="kpi-value">{{ activeJobCards().length }}</div>
+      <div class="kpi-meta">{{ completedJobCardsCount() }} completed / delivered total</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-label">Pending Bookings</span>
+        <span class="kpi-icon blue">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        </span>
+      </div>
+      <div class="kpi-value">{{ pendingBookings().length }}</div>
+      <div class="kpi-meta">Awaiting job card · {{ bookings().length }} total</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-label">Techs Available</span>
+        <span class="kpi-icon teal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+        </span>
+      </div>
+      <div class="kpi-value">{{ availableTechniciansCount() }}<span class="kpi-denom">/{{ technicians().length }}</span></div>
+      <div class="kpi-meta">{{ customers().length }} customers · {{ vehicles().length }} vehicles</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-label">Active Labour Est.</span>
+        <span class="kpi-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a4 4 0 0 0 0-8"/></svg>
+        </span>
+      </div>
+      <div class="kpi-value kpi-currency">{{ formatCurrency(activeLabourTotal()) }}</div>
+      <div class="kpi-meta">{{ formatCurrency(totalLabourPipeline()) }} across non-cancelled jobs</div>
+    </div>
+  </section>
+
+  @if (loading()) {
+    <div class="surface-card loading-state">
+      <span class="spinner"></span>
+      <span>Loading workshop activity...</span>
+    </div>
+  } @else {
+    <div class="overview-grid">
+      <!-- Active Job Cards -->
+      <section class="surface-card overview-main">
+        <div class="surface-header">
+          <div>
+            <h2 class="surface-title">Active Service Bays</h2>
+            <p class="surface-subtitle">Open, in-progress, and on-hold job cards</p>
+          </div>
+          <a routerLink="/job-cards" class="btn btn-ghost btn-sm">View all →</a>
+        </div>
+
+        @if (activeJobCards().length === 0) {
+          <div class="empty-state">
+            <div class="empty-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg>
+            </div>
+            <div class="empty-title">All service bays are clear</div>
+            <div class="empty-desc">Create a job card from an open service booking to assign a technician and begin work.</div>
+            <a routerLink="/job-cards" [queryParams]="{ new: 1 }" class="btn btn-primary btn-sm">Open Job Card</a>
+          </div>
+        } @else {
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Card</th>
+                  <th>Vehicle</th>
+                  <th>Technician</th>
+                  <th>Estimate</th>
+                  <th>Status</th>
+                  <th style="text-align:right">Next Step</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (jc of activeJobCards(); track jc.jobCardId) {
+                  <tr>
+                    <td>
+                      <div class="mono cell-primary">JC-{{ jc.jobCardId }}</div>
+                      <div class="mono cell-secondary">{{ jc.booking.bookingNumber }}</div>
+                    </td>
+                    <td>
+                      <span class="plate-badge">{{ jc.booking.vehicle.registrationNumber }}</span>
+                      <div class="cell-secondary">{{ jc.booking.vehicle.make }} {{ jc.booking.vehicle.model }}</div>
+                    </td>
+                    <td>
+                      <div class="cell-primary">{{ jc.technician.fullName }}</div>
+                      <div class="cell-secondary">{{ jc.technician.skillArea || jc.technician.technicianCode }}</div>
+                    </td>
+                    <td class="mono tabular">{{ formatCurrency(jc.labourEstimate) }}</td>
+                    <td>
+                      <span class="status-badge" [class]="'status-badge status-' + jc.jobStatus.toLowerCase()">
+                        {{ formatStatus(jc.jobStatus) }}
+                      </span>
+                    </td>
+                    <td>
+                      <div class="actions-cell">
+                        @if (primaryNextStatus(jc); as next) {
+                          <button type="button" class="btn btn-secondary btn-sm" (click)="advanceJobCard(jc, next)">
+                            {{ primaryActionLabel(next) }}
+                          </button>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <!-- Side Column: Technicians & Pending Queue -->
+      <div class="overview-side">
+        <section class="surface-card">
+          <div class="surface-header">
+            <div>
+              <h2 class="surface-title">Awaiting Job Card</h2>
+              <p class="surface-subtitle">Bookings without an assigned bay yet</p>
+            </div>
+            <a routerLink="/bookings" class="btn btn-ghost btn-sm">Bookings →</a>
+          </div>
+          @if (pendingBookings().length === 0) {
+            <div class="compact-empty">Every active booking has a job card.</div>
+          } @else {
+            <ul class="queue-list">
+              @for (b of pendingBookings().slice(0, 5); track b.bookingId) {
+                <li class="queue-item">
+                  <div class="queue-info">
+                    <div class="queue-head">
+                      <span class="code-chip">{{ b.bookingNumber }}</span>
+                      <span class="plate-mini mono">{{ b.vehicle.registrationNumber }}</span>
+                    </div>
+                    <div class="queue-desc">{{ b.description || (b.vehicle.make + ' ' + b.vehicle.model) }}</div>
+                  </div>
+                  <a routerLink="/job-cards" [queryParams]="{ bookingId: b.bookingId }" class="btn btn-primary btn-sm">Assign</a>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+
+        <section class="surface-card">
+          <div class="surface-header">
+            <div>
+              <h2 class="surface-title">Technician Roster</h2>
+              <p class="surface-subtitle">Current bay availability</p>
+            </div>
+            <a routerLink="/technicians" class="btn btn-ghost btn-sm">Manage →</a>
+          </div>
+          @if (technicians().length === 0) {
+            <div class="compact-empty">No technicians added yet.</div>
+          } @else {
+            <ul class="tech-list">
+              @for (t of technicians().slice(0, 6); track t.technicianId) {
+                <li class="tech-item">
+                  <div class="tech-avatar">{{ t.fullName.charAt(0).toUpperCase() }}</div>
+                  <div class="tech-info">
+                    <div class="cell-primary">{{ t.fullName }}</div>
+                    <div class="cell-secondary">{{ t.skillArea || t.technicianCode }} · {{ activeJobsByTech().get(t.technicianId) || 0 }} active</div>
+                  </div>
+                  <span class="status-badge" [class]="'status-badge status-' + t.availabilityStatus.toLowerCase()">
+                    {{ formatStatus(t.availabilityStatus) }}
+                  </span>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      </div>
+    </div>
+  }
+</div>

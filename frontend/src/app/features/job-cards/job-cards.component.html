@@ -1,0 +1,434 @@
+<div class="page-container">
+  <div class="page-head">
+    <div>
+      <h1 class="page-title">Job Cards</h1>
+      <p class="page-desc">Assign technicians, track labour estimates, and advance jobs from intake through delivery.</p>
+    </div>
+    <div class="page-actions">
+      <div class="view-toggle" role="group" aria-label="View mode">
+        <button type="button" [class.active]="viewMode() === 'table'" (click)="viewMode.set('table')">Table</button>
+        <button type="button" [class.active]="viewMode() === 'board'" (click)="viewMode.set('board')">Bay Board</button>
+      </div>
+      <button type="button" class="btn btn-primary" id="btn-add-jobcard" (click)="openCreate()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+        <span>Open Job Card</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="surface-card">
+    <div class="toolbar">
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input
+          type="search"
+          class="search-input"
+          placeholder="Search JC-#, booking, plate, technician..."
+          [value]="search()"
+          (input)="onSearchInput($event)"
+          id="search-job-cards"
+        />
+      </div>
+
+      <div class="filter-pills">
+        <button type="button" class="filter-pill" [class.active]="statusFilter() === 'ALL'" (click)="statusFilter.set('ALL')">
+          All <span class="pill-count">{{ jobCards().length }}</span>
+        </button>
+        @for (st of allStatuses; track st) {
+          <button type="button" class="filter-pill" [class.active]="statusFilter() === st" (click)="statusFilter.set(st)">
+            {{ formatStatus(st) }} <span class="pill-count">{{ countByStatus()[st] || 0 }}</span>
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (loading()) {
+      <div class="loading-state">
+        <span class="spinner"></span>
+        <span>Loading job cards...</span>
+      </div>
+    } @else if (filteredJobCards().length === 0) {
+      <div class="empty-state">
+        <div class="empty-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
+        </div>
+        <div class="empty-title">{{ search() || statusFilter() !== 'ALL' ? 'No matching job cards' : 'No job cards opened yet' }}</div>
+        <div class="empty-desc">
+          {{ eligibleBookings().length === 0 ? 'Create a service booking and ensure a technician is available (not on leave).' : 'Open a job card for a pending booking to assign a technician and start work.' }}
+        </div>
+        @if (eligibleBookings().length > 0 && assignableTechnicians().length > 0 && !search() && statusFilter() === 'ALL') {
+          <button type="button" class="btn btn-primary btn-sm" (click)="openCreate()">Open First Job Card</button>
+        }
+      </div>
+    } @else if (viewMode() === 'table') {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Job Card</th>
+              <th>Vehicle &amp; Owner</th>
+              <th>Technician</th>
+              <th>Opened / Promised</th>
+              <th>Labour Est.</th>
+              <th>Status</th>
+              <th style="text-align:right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (jc of filteredJobCards(); track jc.jobCardId) {
+              <tr class="clickable" (click)="openDetail(jc)">
+                <td>
+                  <div class="mono cell-primary">JC-{{ jc.jobCardId }}</div>
+                  <div class="mono cell-secondary">{{ jc.booking.bookingNumber }}</div>
+                </td>
+                <td>
+                  <span class="plate-badge">{{ jc.booking.vehicle.registrationNumber }}</span>
+                  <div class="cell-secondary">
+                    {{ jc.booking.vehicle.make }} {{ jc.booking.vehicle.model }}
+                    @if (jc.booking.vehicle.customer) { · {{ jc.booking.vehicle.customer.fullName }} }
+                  </div>
+                </td>
+                <td>
+                  <div class="cell-primary">{{ jc.technician.fullName }}</div>
+                  <div class="mono cell-secondary">{{ jc.technician.technicianCode }}</div>
+                </td>
+                <td>
+                  <div class="mono tabular">{{ jc.openedDate }}</div>
+                  <div class="mono cell-secondary">Due: {{ jc.promisedDate || 'TBD' }}</div>
+                </td>
+                <td class="mono tabular cell-primary">{{ formatCurrency(jc.labourEstimate) }}</td>
+                <td>
+                  <span class="status-badge" [class]="'status-badge status-' + jc.jobStatus.toLowerCase()">
+                    {{ formatStatus(jc.jobStatus) }}
+                  </span>
+                </td>
+                <td (click)="$event.stopPropagation()">
+                  <div class="actions-cell">
+                    <button type="button" class="btn btn-secondary btn-sm" (click)="openDetail(jc)">Inspect</button>
+                    <button type="button" class="btn btn-ghost btn-sm" (click)="openEdit(jc)">Edit</button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <!-- Bay Board (Kanban) View -->
+      <div class="board-scroll">
+        <div class="board-grid">
+          @for (col of boardColumns; track col) {
+            <div class="board-col">
+              <div class="board-col-head">
+                <span class="status-badge" [class]="'status-badge status-' + col.toLowerCase()">
+                  {{ formatStatus(col) }}
+                </span>
+                <span class="mono col-count">{{ cardsInColumn(col).length }}</span>
+              </div>
+              <div class="board-col-body">
+                @for (jc of cardsInColumn(col); track jc.jobCardId) {
+                  <button type="button" class="board-card" (click)="openDetail(jc)">
+                    <div class="board-card-top">
+                      <span class="mono cell-primary">JC-{{ jc.jobCardId }}</span>
+                      <span class="mono board-amount">{{ formatCurrency(jc.labourEstimate) }}</span>
+                    </div>
+                    <div style="margin: 8px 0;">
+                      <span class="plate-badge">{{ jc.booking.vehicle.registrationNumber }}</span>
+                    </div>
+                    <div class="board-vehicle">{{ jc.booking.vehicle.make }} {{ jc.booking.vehicle.model }}</div>
+                    <div class="board-meta">
+                      <span>{{ jc.technician.fullName }}</span>
+                      <span class="mono">{{ jc.promisedDate || jc.openedDate }}</span>
+                    </div>
+                  </button>
+                } @empty {
+                  <div class="board-empty">No cards</div>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  </div>
+</div>
+
+<!-- Detail & Print Slide-Over Drawer -->
+@if (selectedCard(); as card) {
+  <div class="drawer-backdrop" (click)="closeDetail()">
+    <aside class="drawer-panel" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <h2 class="modal-title mono">JC-{{ card.jobCardId }}</h2>
+            <span class="status-badge" [class]="'status-badge status-' + card.jobStatus.toLowerCase()">
+              {{ formatStatus(card.jobStatus) }}
+            </span>
+          </div>
+          <p class="modal-subtitle">Booking {{ card.booking.bookingNumber }} · Permanent workshop audit record</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-icon no-print" (click)="closeDetail()" aria-label="Close drawer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-body detail-body">
+        <!-- Lifecycle Stepper -->
+        @if (card.jobStatus !== 'CANCELLED') {
+          <div class="stepper">
+            @for (step of ['OPEN', 'IN_PROGRESS', 'COMPLETED', 'DELIVERED']; track step; let last = $last) {
+              <div class="step" [class]="stepReached(card.jobStatus, $any(step))">
+                <div class="step-dot"></div>
+                <span class="step-label">{{ formatStatus(step) }}</span>
+              </div>
+              @if (!last) {
+                <div class="step-line" [class.filled]="stepReached(card.jobStatus, $any(step)) === 'done'"></div>
+              }
+            }
+          </div>
+        } @else {
+          <div class="alert-banner error">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg>
+            <span>This job card is <strong>CANCELLED</strong> (terminal status) and cannot be modified further.</span>
+          </div>
+        }
+
+        <!-- Status Transition Actions -->
+        @if (allowedTransitions(card.jobStatus).length > 0) {
+          <div class="detail-section no-print">
+            <div class="section-label">Advance Status</div>
+            <div class="transition-row">
+              @for (next of allowedTransitions(card.jobStatus); track next) {
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  [class.btn-primary]="next === 'IN_PROGRESS' || next === 'DELIVERED'"
+                  [class.btn-teal]="next === 'COMPLETED'"
+                  [class.btn-secondary]="next === 'ON_HOLD'"
+                  [class.btn-danger-ghost]="next === 'CANCELLED'"
+                  (click)="transitionStatus(card, next)"
+                >
+                  Move to {{ formatStatus(next) }}
+                </button>
+              }
+            </div>
+            @if (card.jobStatus === 'ON_HOLD') {
+              <p class="form-hint" style="margin-top:6px;">Backend rule: Move back to In Progress before marking Completed.</p>
+            }
+          </div>
+        }
+
+        <!-- Key Details -->
+        <div class="detail-section">
+          <div class="section-label">Vehicle &amp; Customer</div>
+          <div class="detail-box">
+            <div class="detail-kv">
+              <span>Registration</span>
+              <span class="plate-badge">{{ card.booking.vehicle.registrationNumber }}</span>
+            </div>
+            <div class="detail-kv">
+              <span>Vehicle</span>
+              <span>{{ card.booking.vehicle.make }} {{ card.booking.vehicle.model }} ({{ card.booking.vehicle.year }})</span>
+            </div>
+            <div class="detail-kv">
+              <span>Fuel Type</span>
+              <span>{{ card.booking.vehicle.fuelType || '—' }}</span>
+            </div>
+            @if (card.booking.vehicle.customer; as cust) {
+              <div class="detail-kv">
+                <span>Owner</span>
+                <span>{{ cust.fullName }}</span>
+              </div>
+              <div class="detail-kv">
+                <span>Contact</span>
+                <span class="mono">{{ cust.phone }}</span>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="detail-section">
+          <div class="section-label">Assignment &amp; Estimate</div>
+          <div class="detail-box">
+            <div class="detail-kv">
+              <span>Technician</span>
+              <span><strong>{{ card.technician.fullName }}</strong> ({{ card.technician.technicianCode }})</span>
+            </div>
+            <div class="detail-kv">
+              <span>Skill Area</span>
+              <span>{{ card.technician.skillArea || 'General Service' }}</span>
+            </div>
+            <div class="detail-kv">
+              <span>Opened Date</span>
+              <span class="mono">{{ card.openedDate }}</span>
+            </div>
+            <div class="detail-kv">
+              <span>Promised Date</span>
+              <span class="mono">{{ card.promisedDate || 'TBD' }}</span>
+            </div>
+            <div class="detail-kv estimate-row">
+              <span>Labour Estimate</span>
+              <span class="mono estimate-val">{{ formatCurrency(card.labourEstimate) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="detail-section">
+          <div class="section-label">Service Request</div>
+          <p class="notes-block">{{ card.booking.description || 'No description provided on booking.' }}</p>
+        </div>
+
+        <div class="detail-section">
+          <div class="section-label">Technician / Completion Notes</div>
+          <p class="notes-block">{{ card.completionNotes || 'No completion notes recorded yet.' }}</p>
+        </div>
+
+        <div class="alert-banner info no-print" style="margin-bottom:0;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+          <span>Job cards cannot be deleted per backend audit rules. Updating status to Completed, Delivered, or Cancelled automatically releases the assigned technician back to Available.</span>
+        </div>
+      </div>
+
+      <div class="modal-footer no-print">
+        <button type="button" class="btn btn-secondary" (click)="printCard()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          <span>Print Job Card</span>
+        </button>
+        <button type="button" class="btn btn-primary" (click)="openEdit(card)">Edit Details</button>
+      </div>
+    </aside>
+  </div>
+}
+
+<!-- Create / Edit Modal -->
+@if (modalOpen()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-dialog wide" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">{{ editing() ? ('Edit Job Card JC-' + editing()!.jobCardId) : 'Open New Job Card' }}</h2>
+          <p class="modal-subtitle">
+            {{ editing() ? 'Update technician assignment, promised date, labour estimate, or notes.' : 'Creates a 1-to-1 job card, moves the booking to In Progress, and sets the technician to Busy.' }}
+          </p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-icon" (click)="closeModal()" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="submit()">
+        <div class="modal-body">
+          @if (!editing() && eligibleBookings().length === 0) {
+            <div class="alert-banner warn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+              <span>All active bookings already have job cards. Create a new Service Booking first.</span>
+            </div>
+          }
+
+          @if (assignableTechnicians().length === 0) {
+            <div class="alert-banner warn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+              <span>No assignable technicians available (all are marked On Leave or none exist).</span>
+            </div>
+          }
+
+          @if (formError()) {
+            <div class="alert-banner error">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+              <span>{{ formError() }}</span>
+            </div>
+          }
+
+          <div class="form-grid">
+            <div class="form-group full">
+              <label class="form-label" for="jc-booking">Service Booking<span class="req">*</span></label>
+              <select id="jc-booking" class="form-control" formControlName="bookingId">
+                @if (editing(); as ed) {
+                  <option [ngValue]="ed.booking.bookingId">
+                    {{ ed.booking.bookingNumber }} — {{ ed.booking.vehicle.registrationNumber }} ({{ ed.booking.vehicle.make }} {{ ed.booking.vehicle.model }})
+                  </option>
+                } @else {
+                  @for (b of eligibleBookings(); track b.bookingId) {
+                    <option [ngValue]="b.bookingId">
+                      {{ b.bookingNumber }} — {{ b.vehicle.registrationNumber }} ({{ b.vehicle.make }} {{ b.vehicle.model }}) · {{ b.description || 'Service' }}
+                    </option>
+                  }
+                }
+              </select>
+            </div>
+
+            <div class="form-group full">
+              <label class="form-label" for="jc-tech">Assigned Technician<span class="req">*</span></label>
+              <select id="jc-tech" class="form-control" formControlName="technicianId">
+                @for (t of technicians(); track t.technicianId) {
+                  <option [ngValue]="t.technicianId" [disabled]="t.availabilityStatus === 'ON_LEAVE'">
+                    {{ t.technicianCode }} — {{ t.fullName }} ({{ t.skillArea || 'General' }}) · [{{ formatStatus(t.availabilityStatus) }}]
+                  </option>
+                }
+              </select>
+              <span class="form-hint">Technicians on leave are disabled per backend rule.</span>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="jc-opened">Opened Date<span class="req">*</span></label>
+              <input id="jc-opened" type="date" class="form-control mono" formControlName="openedDate" />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="jc-promised">Promised Date</label>
+              <input id="jc-promised" type="date" class="form-control mono" formControlName="promisedDate" />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="jc-estimate">Labour Estimate (₹)<span class="req">*</span></label>
+              <input
+                id="jc-estimate"
+                type="number"
+                min="0.01"
+                step="0.01"
+                class="form-control mono"
+                [class.invalid]="(form.controls.labourEstimate.touched && form.controls.labourEstimate.invalid) || fieldErrors()['labourEstimate']"
+                formControlName="labourEstimate"
+              />
+              @if (form.controls.labourEstimate.touched && form.controls.labourEstimate.invalid) {
+                <span class="form-error">Estimate must be at least ₹0.01.</span>
+              }
+            </div>
+
+            @if (!editing()) {
+              <div class="form-group">
+                <label class="form-label" for="jc-status">Initial Job Status</label>
+                <select id="jc-status" class="form-control" formControlName="jobStatus">
+                  <option value="IN_PROGRESS">In Progress (matches booking)</option>
+                  <option value="OPEN">Open</option>
+                </select>
+              </div>
+            }
+
+            <div class="form-group full">
+              <label class="form-label" for="jc-notes">Work Scope / Completion Notes</label>
+              <textarea
+                id="jc-notes"
+                class="form-control"
+                formControlName="completionNotes"
+                placeholder="Parts replaced, inspection findings, oil grade, test-drive remarks..."
+              ></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" (click)="closeModal()">Cancel</button>
+          <button
+            type="submit"
+            class="btn btn-primary"
+            id="btn-save-jobcard"
+            [disabled]="saving() || (!editing() && eligibleBookings().length === 0) || assignableTechnicians().length === 0"
+          >
+            {{ saving() ? 'Saving...' : (editing() ? 'Save Changes' : 'Create Job Card') }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
