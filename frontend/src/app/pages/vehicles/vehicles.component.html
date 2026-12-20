@@ -1,0 +1,95 @@
+<h1>Vehicles</h1>
+<p class="subtitle">Register customer vehicles for servicing.</p>
+
+<div class="alert alert-success" *ngIf="message">{{ message }}</div>
+<div class="alert alert-error" *ngIf="error">{{ error }}</div>
+
+<div class="card">
+  <h2>{{ editingId ? 'Edit Vehicle' : 'Add Vehicle' }}</h2>
+
+  <form (ngSubmit)="saveVehicle()">
+    <div class="form-grid">
+      <div class="form-field">
+        <label>Customer *</label>
+        <select [(ngModel)]="form.customerId" name="customerId" required>
+          <option value="">-- Select Customer --</option>
+          <option *ngFor="let c of customers" [value]="c.customerId">
+            {{ c.fullName }} ({{ c.phone }})
+          </option>
+        </select>
+      </div>
+
+      <div class="form-field">
+        <label>Registration Number *</label>
+        <input type="text" [(ngModel)]="form.registrationNumber" name="registrationNumber" placeholder="e.g. TN10AB1234" required>
+      </div>
+
+      <div class="form-field">
+        <label>Make *</label>
+        <input type="text" [(ngModel)]="form.make" name="make" placeholder="e.g. Maruti" required>
+      </div>
+
+      <div class="form-field">
+        <label>Model *</label>
+        <input type="text" [(ngModel)]="form.model" name="model" placeholder="e.g. Swift" required>
+      </div>
+
+      <div class="form-field">
+        <label>Year *</label>
+        <input type="number" [(ngModel)]="form.year" name="year" min="1886" max="2100" required>
+      </div>
+
+      <div class="form-field">
+        <label>Fuel Type</label>
+        <select [(ngModel)]="form.fuelType" name="fuelType">
+          <option value="Petrol">Petrol</option>
+          <option value="Diesel">Diesel</option>
+          <option value="CNG">CNG</option>
+          <option value="Electric">Electric</option>
+          <option value="Hybrid">Hybrid</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn-primary">{{ editingId ? 'Update Vehicle' : 'Add Vehicle' }}</button>
+      <button type="button" class="btn-secondary" *ngIf="editingId" (click)="resetForm()">Cancel</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Vehicle List ({{ vehicles.length }})</h2>
+
+  <p class="empty-text" *ngIf="vehicles.length === 0">No vehicles registered yet.</p>
+
+  <div class="table-wrap" *ngIf="vehicles.length > 0">
+    <table>
+      <thead>
+        <tr>
+          <th>Reg. Number</th>
+          <th>Make / Model</th>
+          <th>Year</th>
+          <th>Fuel</th>
+          <th>Owner</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let v of vehicles">
+          <td><span class="plate">{{ v.registrationNumber }}</span></td>
+          <td>{{ v.make }} {{ v.model }}</td>
+          <td>{{ v.year }}</td>
+          <td>{{ v.fuelType || '-' }}</td>
+          <td>{{ v.customer?.fullName || '-' }}</td>
+          <td>
+            <div class="actions">
+              <button type="button" class="btn-secondary btn-sm" (click)="editVehicle(v)">Edit</button>
+              <button type="button" class="btn-danger btn-sm" (click)="deleteVehicle(v.vehicleId!)">Delete</button>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

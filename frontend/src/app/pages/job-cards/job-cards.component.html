@@ -1,0 +1,130 @@
+<h1>Job Cards</h1>
+<p class="subtitle">Assign a technician to a booking, track labour estimate, and update job status.</p>
+
+<div class="alert alert-success" *ngIf="message">{{ message }}</div>
+<div class="alert alert-error" *ngIf="error">{{ error }}</div>
+
+<div class="card">
+  <h2>{{ editingId ? 'Edit Job Card #' + editingId : 'Create Job Card' }}</h2>
+
+  <form (ngSubmit)="saveJobCard()">
+    <div class="form-grid">
+      <div class="form-field">
+        <label>Service Booking *</label>
+        <select [(ngModel)]="form.bookingId" name="bookingId" [disabled]="editingId !== null" required>
+          <option value="">-- Select Booking --</option>
+          <option *ngFor="let b of availableBookings" [value]="b.bookingId">
+            {{ b.bookingNumber }} - {{ b.vehicle?.registrationNumber }}
+          </option>
+          <option *ngIf="editingId !== null" [value]="form.bookingId">Booking #{{ form.bookingId }} (locked)</option>
+        </select>
+      </div>
+
+      <div class="form-field">
+        <label>Technician *</label>
+        <select [(ngModel)]="form.technicianId" name="technicianId" required>
+          <option value="">-- Select Technician --</option>
+          <option
+            *ngFor="let t of technicians"
+            [value]="t.technicianId"
+            [disabled]="t.availabilityStatus === 'ON_LEAVE'"
+          >
+            {{ t.technicianCode }} - {{ t.fullName }} ({{ t.availabilityStatus }})
+          </option>
+        </select>
+      </div>
+
+      <div class="form-field">
+        <label>Opened Date *</label>
+        <input type="date" [(ngModel)]="form.openedDate" name="openedDate" required>
+      </div>
+
+      <div class="form-field">
+        <label>Promised Date</label>
+        <input type="date" [(ngModel)]="form.promisedDate" name="promisedDate">
+      </div>
+
+      <div class="form-field">
+        <label>Labour Estimate (Rs.) *</label>
+        <input type="number" [(ngModel)]="form.labourEstimate" name="labourEstimate" min="0.01" step="0.01" required>
+      </div>
+
+      <div class="form-field" *ngIf="!editingId">
+        <label>Initial Status</label>
+        <select [(ngModel)]="form.jobStatus" name="jobStatus">
+          <option value="IN_PROGRESS">IN_PROGRESS</option>
+          <option value="OPEN">OPEN</option>
+        </select>
+      </div>
+
+      <div class="form-field full">
+        <label>Completion Notes</label>
+        <textarea [(ngModel)]="form.completionNotes" name="completionNotes" placeholder="Notes about work done or parts replaced"></textarea>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn-primary">{{ editingId ? 'Update Job Card' : 'Create Job Card' }}</button>
+      <button type="button" class="btn-secondary" *ngIf="editingId" (click)="resetForm()">Cancel</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Job Card List ({{ jobCards.length }})</h2>
+  <p class="alert alert-info" style="margin-bottom: 14px;">
+    Note: Per backend business rules, job cards cannot be deleted. Change status to <strong>COMPLETED</strong>, <strong>DELIVERED</strong>, or <strong>CANCELLED</strong> to release the technician.
+  </p>
+
+  <p class="empty-text" *ngIf="jobCards.length === 0">No job cards created yet.</p>
+
+  <div class="table-wrap" *ngIf="jobCards.length > 0">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Booking / Vehicle</th>
+          <th>Technician</th>
+          <th>Dates</th>
+          <th>Estimate</th>
+          <th>Status</th>
+          <th>Update Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let jc of jobCards">
+          <td><strong>JC-{{ jc.jobCardId }}</strong></td>
+          <td>
+            <div>{{ jc.booking?.bookingNumber }}</div>
+            <span class="plate">{{ jc.booking?.vehicle?.registrationNumber }}</span>
+          </td>
+          <td>
+            <div>{{ jc.technician?.fullName }}</div>
+            <div style="font-size:12px; color:#64748b;">{{ jc.technician?.technicianCode }}</div>
+          </td>
+          <td style="white-space: nowrap;">
+            <div>Open: {{ jc.openedDate }}</div>
+            <div style="font-size:12px; color:#64748b;">Due: {{ jc.promisedDate || '-' }}</div>
+          </td>
+          <td style="white-space: nowrap;">Rs. {{ jc.labourEstimate }}</td>
+          <td><span class="badge" [ngClass]="'badge-' + jc.jobStatus">{{ jc.jobStatus }}</span></td>
+          <td>
+            <select
+              class="status-select"
+              #jcStatus
+              (change)="changeStatus(jc.jobCardId!, jcStatus.value); jcStatus.value = ''"
+              [disabled]="jc.jobStatus === 'DELIVERED' || jc.jobStatus === 'CANCELLED'"
+            >
+              <option value="">Change...</option>
+              <option *ngFor="let s of statuses" [value]="s" [disabled]="s === jc.jobStatus">{{ s }}</option>
+            </select>
+          </td>
+          <td>
+            <button type="button" class="btn-secondary btn-sm" (click)="editJobCard(jc)">Edit</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

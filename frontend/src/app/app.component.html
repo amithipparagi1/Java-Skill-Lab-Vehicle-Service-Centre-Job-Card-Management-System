@@ -1,0 +1,16 @@
+<header class="navbar">
+  <a routerLink="/" class="brand">Vehicle Service Centre</a>
+
+  <nav class="nav-links">
+    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
+    <a routerLink="/customers" routerLinkActive="active">Customers</a>
+    <a routerLink="/vehicles" routerLinkActive="active">Vehicles</a>
+    <a routerLink="/technicians" routerLinkActive="active">Technicians</a>
+    <a routerLink="/bookings" routerLinkActive="active">Bookings</a>
+    <a routerLink="/job-cards" routerLinkActive="active">Job Cards</a>
+  </nav>
+</header>
+
+<main class="container">
+  <router-outlet></router-outlet>
+</main>

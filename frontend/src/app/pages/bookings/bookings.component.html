@@ -1,0 +1,94 @@
+<h1>Service Bookings</h1>
+<p class="subtitle">Create service bookings and update their workflow status.</p>
+
+<div class="alert alert-success" *ngIf="message">{{ message }}</div>
+<div class="alert alert-error" *ngIf="error">{{ error }}</div>
+
+<div class="card">
+  <h2>{{ editingId ? 'Edit Booking' : 'New Booking' }}</h2>
+
+  <form (ngSubmit)="saveBooking()">
+    <div class="form-grid">
+      <div class="form-field">
+        <label>Booking Number *</label>
+        <input type="text" [(ngModel)]="form.bookingNumber" name="bookingNumber" placeholder="e.g. BK-2026-001" required>
+      </div>
+
+      <div class="form-field">
+        <label>Vehicle *</label>
+        <select [(ngModel)]="form.vehicleId" name="vehicleId" required>
+          <option value="">-- Select Vehicle --</option>
+          <option *ngFor="let v of vehicles" [value]="v.vehicleId">
+            {{ v.registrationNumber }} - {{ v.make }} {{ v.model }}
+          </option>
+        </select>
+      </div>
+
+      <div class="form-field">
+        <label>Booking Date *</label>
+        <input type="date" [(ngModel)]="form.bookingDate" name="bookingDate" required>
+      </div>
+
+      <div class="form-field full">
+        <label>Description</label>
+        <textarea [(ngModel)]="form.description" name="description" placeholder="e.g. Routine service and oil change"></textarea>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn-primary">{{ editingId ? 'Update Booking' : 'Create Booking' }}</button>
+      <button type="button" class="btn-secondary" *ngIf="editingId" (click)="resetForm()">Cancel</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Booking List ({{ bookings.length }})</h2>
+
+  <p class="empty-text" *ngIf="bookings.length === 0">No bookings found.</p>
+
+  <div class="table-wrap" *ngIf="bookings.length > 0">
+    <table>
+      <thead>
+        <tr>
+          <th>Booking #</th>
+          <th>Vehicle</th>
+          <th>Date</th>
+          <th>Description</th>
+          <th>Status</th>
+          <th>Update Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let b of bookings">
+          <td><strong>{{ b.bookingNumber }}</strong></td>
+          <td>
+            <span class="plate">{{ b.vehicle?.registrationNumber }}</span>
+            <div style="font-size:12px; color:#64748b;">{{ b.vehicle?.make }} {{ b.vehicle?.model }}</div>
+          </td>
+          <td style="white-space: nowrap;">{{ b.bookingDate }}</td>
+          <td>{{ b.description || '-' }}</td>
+          <td><span class="badge" [ngClass]="'badge-' + b.bookingStatus">{{ b.bookingStatus }}</span></td>
+          <td>
+            <select
+              class="status-select"
+              #statusBox
+              (change)="changeStatus(b.bookingId!, statusBox.value); statusBox.value = ''"
+              [disabled]="b.bookingStatus === 'DELIVERED' || b.bookingStatus === 'CANCELLED'"
+            >
+              <option value="">Change...</option>
+              <option *ngFor="let s of statuses" [value]="s" [disabled]="s === b.bookingStatus">{{ s }}</option>
+            </select>
+          </td>
+          <td>
+            <div class="actions">
+              <button type="button" class="btn-secondary btn-sm" (click)="editBooking(b)">Edit</button>
+              <button type="button" class="btn-danger btn-sm" (click)="deleteBooking(b.bookingId!)">Delete</button>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

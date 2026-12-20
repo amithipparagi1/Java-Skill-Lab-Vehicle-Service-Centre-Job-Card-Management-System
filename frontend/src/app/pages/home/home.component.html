@@ -1,0 +1,47 @@
+<h1>Vehicle Service Centre</h1>
+<p class="subtitle">Simple Angular frontend connected to the Spring Boot Job Card Management API.</p>
+
+<div class="alert alert-error" *ngIf="error">{{ error }}</div>
+
+<div class="summary-grid">
+  <a routerLink="/customers" class="summary-card">
+    <div class="summary-label">Customers</div>
+    <div class="summary-count">{{ customerCount }}</div>
+    <span class="summary-link">Manage customers →</span>
+  </a>
+
+  <a routerLink="/vehicles" class="summary-card">
+    <div class="summary-label">Vehicles</div>
+    <div class="summary-count">{{ vehicleCount }}</div>
+    <span class="summary-link">Manage vehicles →</span>
+  </a>
+
+  <a routerLink="/technicians" class="summary-card">
+    <div class="summary-label">Technicians</div>
+    <div class="summary-count">{{ technicianCount }}</div>
+    <span class="summary-link">Manage technicians →</span>
+  </a>
+
+  <a routerLink="/bookings" class="summary-card">
+    <div class="summary-label">Service Bookings</div>
+    <div class="summary-count">{{ bookingCount }}</div>
+    <span class="summary-link">Manage bookings →</span>
+  </a>
+
+  <a routerLink="/job-cards" class="summary-card">
+    <div class="summary-label">Job Cards</div>
+    <div class="summary-count">{{ jobCardCount }}</div>
+    <span class="summary-link">Manage job cards →</span>
+  </a>
+</div>
+
+<div class="card">
+  <h2>Service Workflow</h2>
+  <p style="margin: 0; color: #475569;">
+    1. Add a <strong>Customer</strong> &nbsp;→&nbsp;
+    2. Register a <strong>Vehicle</strong> &nbsp;→&nbsp;
+    3. Add a <strong>Technician</strong> &nbsp;→&nbsp;
+    4. Create a <strong>Booking</strong> &nbsp;→&nbsp;
+    5. Open a <strong>Job Card</strong> &amp; update status.
+  </p>
+</div>

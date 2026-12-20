@@ -1,0 +1,83 @@
+<h1>Technicians</h1>
+<p class="subtitle">Manage service centre mechanics and their availability.</p>
+
+<div class="alert alert-success" *ngIf="message">{{ message }}</div>
+<div class="alert alert-error" *ngIf="error">{{ error }}</div>
+
+<div class="card">
+  <h2>{{ editingId ? 'Edit Technician' : 'Add Technician' }}</h2>
+
+  <form (ngSubmit)="saveTechnician()">
+    <div class="form-grid">
+      <div class="form-field">
+        <label>Technician Code *</label>
+        <input type="text" [(ngModel)]="form.technicianCode" name="technicianCode" placeholder="e.g. TECH-001" required>
+      </div>
+
+      <div class="form-field">
+        <label>Full Name *</label>
+        <input type="text" [(ngModel)]="form.fullName" name="fullName" placeholder="e.g. Arun Singh" required>
+      </div>
+
+      <div class="form-field">
+        <label>Skill Area</label>
+        <input type="text" [(ngModel)]="form.skillArea" name="skillArea" placeholder="e.g. Engine repair">
+      </div>
+
+      <div class="form-field">
+        <label>Phone</label>
+        <input type="text" [(ngModel)]="form.phone" name="phone" placeholder="e.g. 9876501234">
+      </div>
+
+      <div class="form-field">
+        <label>Availability Status *</label>
+        <select [(ngModel)]="form.availabilityStatus" name="availabilityStatus">
+          <option value="AVAILABLE">AVAILABLE</option>
+          <option value="BUSY">BUSY</option>
+          <option value="ON_LEAVE">ON_LEAVE</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn-primary">{{ editingId ? 'Update Technician' : 'Add Technician' }}</button>
+      <button type="button" class="btn-secondary" *ngIf="editingId" (click)="resetForm()">Cancel</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Technician List ({{ technicians.length }})</h2>
+
+  <p class="empty-text" *ngIf="technicians.length === 0">No technicians added yet.</p>
+
+  <div class="table-wrap" *ngIf="technicians.length > 0">
+    <table>
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Name</th>
+          <th>Skill Area</th>
+          <th>Phone</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let t of technicians">
+          <td><strong>{{ t.technicianCode }}</strong></td>
+          <td>{{ t.fullName }}</td>
+          <td>{{ t.skillArea || '-' }}</td>
+          <td>{{ t.phone || '-' }}</td>
+          <td><span class="badge" [ngClass]="'badge-' + t.availabilityStatus">{{ t.availabilityStatus }}</span></td>
+          <td>
+            <div class="actions">
+              <button type="button" class="btn-secondary btn-sm" (click)="editTechnician(t)">Edit</button>
+              <button type="button" class="btn-danger btn-sm" (click)="deleteTechnician(t.technicianId!)">Delete</button>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
